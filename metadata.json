@@ -1,0 +1,6 @@
+{
+  "name": "FF Diamonds Store",
+  "description": "Official Free Fire Diamonds top-up storefront with UID-only ordering, SadaPay payments, live order tracking, and protected admin management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

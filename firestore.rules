@@ -1,0 +1,146 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'inashia361@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidPackage(data) {
+      return data.keys().hasAll(['id', 'diamonds', 'pricePkr', 'tier', 'sortOrder', 'active', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'diamonds', 'pricePkr', 'tier', 'sortOrder', 'active', 'updatedAt'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 64 && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.diamonds is int && data.diamonds >= 1 && data.diamonds <= 100000
+        && data.pricePkr is int && data.pricePkr >= 1 && data.pricePkr <= 1000000
+        && data.tier in ['starter', 'pro', 'elite', 'supreme']
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.active is bool;
+    }
+
+    function isValidPaymentSettings(data) {
+      return data.keys().hasAll([
+          'sadaPayTitle', 'sadaPayNumber', 'sadaPayInstructions', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'sadaPayTitle', 'sadaPayNumber', 'sadaPayInstructions', 'updatedAt'
+        ])
+        && data.sadaPayTitle is string && data.sadaPayTitle.size() >= 2 && data.sadaPayTitle.size() <= 80
+        && data.sadaPayNumber is string && data.sadaPayNumber.size() >= 7 && data.sadaPayNumber.size() <= 20 && data.sadaPayNumber.matches('^[0-9+\\-\\s]{7,20}$')
+        && data.sadaPayInstructions is string && data.sadaPayInstructions.size() <= 300;
+    }
+
+    function isValidNewOrder(data, orderId) {
+      return data.keys().hasAll([
+          'orderId', 'playerUid', 'playerName', 'packageId', 'diamonds', 'pricePkr',
+          'paymentMethod', 'screenshotUrl', 'status', 'paymentVerified', 'deliveryVerified',
+          'adminNote', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'orderId', 'playerUid', 'playerName', 'packageId', 'diamonds', 'pricePkr',
+          'paymentMethod', 'screenshotUrl', 'status', 'paymentVerified', 'deliveryVerified',
+          'adminNote', 'createdAt', 'updatedAt'
+        ])
+        && data.orderId is string && data.orderId == orderId && data.orderId.size() >= 9 && data.orderId.size() <= 16 && data.orderId.matches('^FF-[A-Z0-9]{6,10}$')
+        && data.playerUid is string && data.playerUid.size() >= 6 && data.playerUid.size() <= 15 && data.playerUid.matches('^[0-9]{6,15}$')
+        && data.playerName is string && data.playerName.size() >= 2 && data.playerName.size() <= 32
+        && data.packageId is string && data.packageId.size() >= 1 && data.packageId.size() <= 64 && data.packageId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.diamonds is int && data.diamonds >= 1 && data.diamonds <= 100000
+        && data.pricePkr is int && data.pricePkr >= 1 && data.pricePkr <= 1000000
+        && data.paymentMethod == 'SadaPay'
+        && data.screenshotUrl is string && data.screenshotUrl.size() >= 20 && data.screenshotUrl.size() <= 120 && data.screenshotUrl.matches('^/api/screenshots/[a-f0-9\\-]+\\.(png|jpg|webp)$')
+        && data.status == 'Pending'
+        && data.paymentVerified == false
+        && data.deliveryVerified == false
+        && data.adminNote is string && data.adminNote == '';
+    }
+
+    function isValidOrderUpdate(data, prev) {
+      return data.keys().hasAll([
+          'orderId', 'playerUid', 'playerName', 'packageId', 'diamonds', 'pricePkr',
+          'paymentMethod', 'screenshotUrl', 'status', 'paymentVerified', 'deliveryVerified',
+          'adminNote', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'orderId', 'playerUid', 'playerName', 'packageId', 'diamonds', 'pricePkr',
+          'paymentMethod', 'screenshotUrl', 'status', 'paymentVerified', 'deliveryVerified',
+          'adminNote', 'createdAt', 'updatedAt'
+        ])
+        && data.orderId == prev.orderId
+        && data.playerUid == prev.playerUid
+        && data.playerName == prev.playerName
+        && data.packageId == prev.packageId
+        && data.diamonds == prev.diamonds
+        && data.pricePkr == prev.pricePkr
+        && data.paymentMethod == prev.paymentMethod
+        && data.screenshotUrl == prev.screenshotUrl
+        && data.createdAt == prev.createdAt
+        && data.status in ['Pending', 'Payment Verified', 'Processing', 'Completed', 'Rejected']
+        && data.paymentVerified is bool
+        && data.deliveryVerified is bool
+        && data.adminNote is string && data.adminNote.size() <= 300
+        && (data.status != 'Payment Verified' || data.paymentVerified == true)
+        && (data.status != 'Processing' || data.paymentVerified == true)
+        && (data.status != 'Completed' || (data.paymentVerified == true && data.deliveryVerified == true && prev.status in ['Processing', 'Completed']));
+    }
+
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isVerifiedUser() && (request.auth.uid == adminUid || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    match /packages/{packageId} {
+      allow get: if isValidId(packageId);
+      allow list: if resource.data.active == true || isAdmin();
+      allow create: if isAdmin() && isValidId(packageId) && isValidPackage(incoming()) && incoming().id == packageId && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(packageId) && isValidPackage(incoming()) && incoming().id == existing().id && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['diamonds', 'pricePkr', 'tier', 'sortOrder', 'active', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(packageId);
+    }
+
+    match /settings/{settingId} {
+      allow get: if settingId == 'payment';
+      allow list: if isAdmin();
+      allow create: if isAdmin() && settingId == 'payment' && isValidPaymentSettings(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && settingId == 'payment' && isValidPaymentSettings(incoming()) && incoming().updatedAt == request.time && incoming().diff(existing()).addedKeys().hasOnly(['sadaPayTitle', 'sadaPayNumber', 'sadaPayInstructions', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && orderId.matches('^FF-[A-Z0-9]{6,10}$');
+      allow list: if isAdmin();
+      allow create: if isValidId(orderId) && isValidNewOrder(incoming(), orderId) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(orderId) && isValidOrderUpdate(incoming(), existing()) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paymentVerified', 'deliveryVerified', 'adminNote', 'updatedAt']) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}

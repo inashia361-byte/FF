@@ -1,0 +1,193 @@
+{
+  "entities": {
+    "DiamondPackage": {
+      "title": "DiamondPackage",
+      "description": "A fixed Free Fire diamond top-up package with PKR pricing.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique identifier for the diamond package."
+        },
+        "diamonds": {
+          "type": "integer",
+          "description": "Fixed number of Free Fire diamonds in this package."
+        },
+        "pricePkr": {
+          "type": "integer",
+          "description": "Fixed package price in Pakistani Rupees (PKR)."
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["starter", "pro", "elite", "supreme"],
+          "description": "Visual tier category for artwork pairing."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "description": "Display ordering index."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the package is available for customers."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last package update."
+        }
+      },
+      "required": ["id", "diamonds", "pricePkr", "tier", "sortOrder", "active", "updatedAt"]
+    },
+    "PaymentSettings": {
+      "title": "PaymentSettings",
+      "description": "Active SadaPay account details managed by admin.",
+      "type": "object",
+      "properties": {
+        "sadaPayTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "SadaPay account holder title."
+        },
+        "sadaPayNumber": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 20,
+          "pattern": "^[0-9+\\-\\s]{7,20}$",
+          "description": "SadaPay mobile account number."
+        },
+        "sadaPayInstructions": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Payment instructions for SadaPay transfers."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "sadaPayTitle",
+        "sadaPayNumber",
+        "sadaPayInstructions",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer diamond top-up order tracked by unique Order ID.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 16,
+          "pattern": "^FF-[A-Z0-9]{6,10}$",
+          "description": "Unique generated Order ID."
+        },
+        "playerUid": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 15,
+          "pattern": "^[0-9]{6,15}$",
+          "description": "Free Fire numeric Player UID."
+        },
+        "playerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "description": "Free Fire in-game player name."
+        },
+        "packageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Selected diamond package ID."
+        },
+        "diamonds": {
+          "type": "integer",
+          "description": "Number of diamonds in the ordered package."
+        },
+        "pricePkr": {
+          "type": "integer",
+          "description": "Fixed package price in PKR."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["SadaPay"],
+          "description": "Customer selected payment method."
+        },
+        "screenshotUrl": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 120,
+          "pattern": "^/api/screenshots/[a-f0-9\\-]+\\.(png|jpg|webp)$",
+          "description": "Server path to uploaded payment proof screenshot."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Payment Verified", "Processing", "Completed", "Rejected"],
+          "description": "Current fulfillment status."
+        },
+        "paymentVerified": {
+          "type": "boolean",
+          "description": "True once admin verifies payment screenshot."
+        },
+        "deliveryVerified": {
+          "type": "boolean",
+          "description": "True once admin verifies diamonds delivered to UID."
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional status or rejection note from admin."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of order creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last status update."
+        }
+      },
+      "required": [
+        "orderId",
+        "playerUid",
+        "playerName",
+        "packageId",
+        "diamonds",
+        "pricePkr",
+        "paymentMethod",
+        "screenshotUrl",
+        "status",
+        "paymentVerified",
+        "deliveryVerified",
+        "adminNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/packages/{packageId}": {
+      "schema": { "$ref": "#/entities/DiamondPackage" },
+      "description": "Catalog of fixed Free Fire diamond packages."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/PaymentSettings" },
+      "description": "Store payment settings document (payment)."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer top-up orders keyed by unique Order ID."
+    }
+  }
+}
